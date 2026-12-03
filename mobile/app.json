@@ -1,0 +1,35 @@
+{
+  "expo": {
+    "name": "SWIPE GALLERY",
+    "slug": "swipe-gallery",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0B0D14",
+    "ios": {
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "O SWIPE GALLERY precisa acessar suas fotos e vídeos para você organizá-los com gestos de deslizar.",
+        "NSPhotoLibraryAddUsageDescription": "O SWIPE GALLERY precisa de permissão para mover itens autorizados para a lixeira do sistema."
+      }
+    },
+    "android": {
+      "permissions": [
+        "READ_MEDIA_IMAGES",
+        "READ_MEDIA_VIDEO",
+        "READ_EXTERNAL_STORAGE"
+      ]
+    },
+    "plugins": [
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Permita que o SWIPE GALLERY acesse suas fotos e vídeos para organização local.",
+          "savePhotosPermission": "Permita gerenciar a organização e remoção autorizada de mídias.",
+          "isAccessMediaLocationEnabled": true
+        }
+      ],
+      "expo-sqlite"
+    ]
+  }
+}

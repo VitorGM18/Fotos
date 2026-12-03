@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.env
+.env.local
+server/storage/
+mobile/node_modules/
+mobile/.expo/
+*.log
+*.tsbuildinfo

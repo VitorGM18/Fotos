@@ -1,0 +1,16 @@
+{
+  "name": "SWIPE GALLERY",
+  "short_name": "Swipe Gallery",
+  "description": "Organize fotos e vídeos com gestos de deslizar.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0B0D14",
+  "theme_color": "#0B0D14",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
