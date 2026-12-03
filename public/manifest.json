@@ -1,12 +1,27 @@
 {
+  "id": "/",
   "name": "SWIPE GALLERY",
   "short_name": "Swipe Gallery",
   "description": "Organize fotos e vídeos com gestos de deslizar.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#0B0D14",
   "theme_color": "#0B0D14",
   "icons": [
+    {
+      "src": "/pwa-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/pwa-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
     {
       "src": "/icon.svg",
       "sizes": "any",

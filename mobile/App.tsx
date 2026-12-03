@@ -19,8 +19,10 @@ import {
   getGalleryPermissionStatus,
   loadDeviceMedia,
   requestGalleryPermissions,
+  upgradeLimitedPermissions,
 } from './src/services/mediaLibrary';
 import { listSessions, saveSession } from './src/services/sqlite';
+import { syncMobileSessionToSupabase } from './src/services/supabase';
 import type { MobileFilter, MobileMediaAsset, MobileSessionRecord } from './src/types/media';
 
 type Screen = 'dashboard' | 'swipe' | 'review';
@@ -37,6 +39,7 @@ export default function App() {
   const [screen, setScreen] = useState<Screen>('dashboard');
   const [hasPermission, setHasPermission] = useState<boolean | null>(null);
   const [canAskAgain, setCanAskAgain] = useState<boolean>(true);
+  const [accessPrivileges, setAccessPrivileges] = useState<'all' | 'limited' | 'none'>('none');
   const [assets, setAssets] = useState<MobileMediaAsset[]>([]);
   const [filter, setFilter] = useState<MobileFilter>('all');
   const [keptIds, setKeptIds] = useState<Set<string>>(new Set());
@@ -48,8 +51,9 @@ export default function App() {
     const perm = await getGalleryPermissionStatus();
     setHasPermission(perm.granted);
     setCanAskAgain(perm.canAskAgain);
+    setAccessPrivileges(perm.accessPrivileges);
     if (perm.granted) {
-      const items = await loadDeviceMedia(250);
+      const items = await loadDeviceMedia(600);
       setAssets(items);
     }
     const history = await listSessions();
@@ -60,8 +64,19 @@ export default function App() {
     const perm = await requestGalleryPermissions();
     setHasPermission(perm.granted);
     setCanAskAgain(perm.canAskAgain);
+    setAccessPrivileges(perm.accessPrivileges);
     if (perm.granted) {
-      const items = await loadDeviceMedia(250);
+      const items = await loadDeviceMedia(600);
+      setAssets(items);
+    }
+  };
+
+  const handleUpgradeLimited = async () => {
+    const perm = await upgradeLimitedPermissions();
+    setHasPermission(perm.granted);
+    setAccessPrivileges(perm.accessPrivileges);
+    if (perm.granted) {
+      const items = await loadDeviceMedia(600);
       setAssets(items);
     }
   };
@@ -139,7 +154,7 @@ export default function App() {
             if (ok) {
               setAssets((prev) => prev.filter((a) => !deleteIds.has(a.id)));
               setDeleteIds(new Set());
-              await saveSession({
+              const sessionRecord: MobileSessionRecord = {
                 id: `mob-${Date.now()}`,
                 endedAt: new Date().toISOString(),
                 filterLabel: filter,
@@ -147,7 +162,9 @@ export default function App() {
                 keptCount: keptIds.size,
                 deletedCount: ids.length,
                 freedBytes: totalBytes,
-              });
+              };
+              await saveSession(sessionRecord);
+              void syncMobileSessionToSupabase(sessionRecord);
               setSessions(await listSessions());
               setScreen('dashboard');
             }
@@ -169,6 +186,20 @@ export default function App() {
           <ScrollView contentContainerStyle={styles.scroll}>
             <Text style={styles.brand}>SWIPE GALLERY</Text>
             <Text style={styles.subtitle}>Organize sua galeria deslizando</Text>
+
+            {hasPermission === true && accessPrivileges === 'limited' && (
+              <View style={styles.permCard}>
+                <Text style={styles.permText}>
+                  Você liberou acesso limitado apenas a algumas fotos. Para organizar toda a galeria, libere acesso total.
+                </Text>
+                <TouchableOpacity
+                  style={[styles.cta, { marginTop: 12 }]}
+                  onPress={handleUpgradeLimited}
+                >
+                  <Text style={styles.ctaText}>Liberar acesso total à galeria</Text>
+                </TouchableOpacity>
+              </View>
+            )}
 
             {hasPermission === false && (
               <View style={styles.permCard}>

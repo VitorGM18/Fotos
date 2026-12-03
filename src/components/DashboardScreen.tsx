@@ -3,6 +3,7 @@ import {
   ArrowDownUp,
   Clock,
   Copy,
+  Download,
   Film,
   FolderOpen,
   HardDrive,
@@ -26,6 +27,7 @@ import type {
 } from '../types/swipe';
 import { supportsDirectoryPicker } from '../utils/fileLoader';
 import { formatBytes, formatSessionDate, getGreeting } from '../utils/format';
+import { usePwaInstall } from '../hooks/usePwaInstall';
 
 interface DashboardScreenProps {
   metrics: {
@@ -94,6 +96,7 @@ export function DashboardScreen({
   const [dragOver, setDragOver] = useState(false);
   const canPickFolder = supportsDirectoryPicker();
   const hasMedia = metrics.photoCount + metrics.videoCount > 0;
+  const { canInstall, showIosTip, dismissIosTip, triggerInstall } = usePwaInstall();
 
   return (
     <div
@@ -156,6 +159,17 @@ export function DashboardScreen({
               </span>
             </button>
 
+            {canInstall && (
+              <button
+                type="button"
+                onClick={triggerInstall}
+                className="inline-flex items-center gap-2 rounded-2xl border border-[#6366F1]/40 bg-[#6366F1]/15 px-3.5 py-2.5 text-xs font-bold text-white backdrop-blur-xl transition hover:bg-[#6366F1]"
+              >
+                <Download className="h-4 w-4" />
+                <span>Instalar App</span>
+              </button>
+            )}
+
             {metrics.markedCount > 0 && (
               <button
                 type="button"
@@ -168,6 +182,22 @@ export function DashboardScreen({
             )}
           </div>
         </header>
+
+        {showIosTip && (
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#6366F1]/40 bg-[#171A24]/95 px-4 py-3 text-xs text-white/85 animate-fade-in">
+            <span>
+              No iPhone (Safari): toque em <strong>Compartilhar (↑)</strong> e depois em{' '}
+              <strong>Adicionar à Tela de Início</strong>.
+            </span>
+            <button
+              type="button"
+              onClick={dismissIosTip}
+              className="rounded-lg bg-white/10 px-2.5 py-1 font-bold text-white"
+            >
+              OK
+            </button>
+          </div>
+        )}
 
         {/* Local Privacy-First Media Connection Card */}
         <section

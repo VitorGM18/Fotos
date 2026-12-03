@@ -7,36 +7,63 @@ const SIX_MONTHS_MS = 180 * 24 * 60 * 60 * 1000;
 export interface GalleryPermissionResult {
   granted: boolean;
   canAskAgain: boolean;
+  accessPrivileges: 'all' | 'limited' | 'none';
 }
 
 export async function getGalleryPermissionStatus(): Promise<GalleryPermissionResult> {
   const res = await MediaLibrary.getPermissionsAsync(false);
+  const accessPrivileges =
+    res.accessPrivileges ?? (res.status === 'granted' ? 'all' : 'none');
   return {
     granted: res.status === 'granted',
     canAskAgain: res.canAskAgain,
+    accessPrivileges,
   };
 }
 
 export async function requestGalleryPermissions(): Promise<GalleryPermissionResult> {
   const res = await MediaLibrary.requestPermissionsAsync(false);
+  const accessPrivileges =
+    res.accessPrivileges ?? (res.status === 'granted' ? 'all' : 'none');
   return {
     granted: res.status === 'granted',
     canAskAgain: res.canAskAgain,
+    accessPrivileges,
   };
 }
 
-export async function loadDeviceMedia(limit = 200): Promise<MobileMediaAsset[]> {
-  const page = await MediaLibrary.getAssetsAsync({
-    first: limit,
-    mediaType: [MediaLibrary.MediaType.photo, MediaLibrary.MediaType.video],
-    sortBy: [[MediaLibrary.SortBy.creationTime, false]],
-  });
+export async function upgradeLimitedPermissions(): Promise<GalleryPermissionResult> {
+  try {
+    await MediaLibrary.presentPermissionsPickerAsync();
+  } catch {
+    // Fallback handled by caller via getGalleryPermissionStatus
+  }
+  return getGalleryPermissionStatus();
+}
+
+export async function loadDeviceMedia(maxAssets = 600): Promise<MobileMediaAsset[]> {
+  const allAssets: MediaLibrary.Asset[] = [];
+  let after: string | undefined;
+  let hasNextPage = true;
+
+  while (hasNextPage && allAssets.length < maxAssets) {
+    const page = await MediaLibrary.getAssetsAsync({
+      first: Math.min(200, maxAssets - allAssets.length),
+      after,
+      mediaType: [MediaLibrary.MediaType.photo, MediaLibrary.MediaType.video],
+      sortBy: [[MediaLibrary.SortBy.creationTime, false]],
+    });
+    allAssets.push(...page.assets);
+    hasNextPage = page.hasNextPage;
+    after = page.endCursor;
+    if (page.assets.length === 0) break;
+  }
 
   const now = Date.now();
   const seenKeyCounts = new Map<string, number>();
 
   const enriched = await Promise.all(
-    page.assets.map(async (asset) => {
+    allAssets.map(async (asset) => {
       let sizeBytes = 0;
       let localUri = asset.uri;
       try {
@@ -71,7 +98,7 @@ export async function loadDeviceMedia(limit = 200): Promise<MobileMediaAsset[]> 
         id: asset.id,
         uri: localUri,
         filename: asset.filename,
-        mediaType: asset.mediaType === 'video' ? 'video' : 'photo',
+        mediaType: (asset.mediaType === 'video' ? 'video' : 'photo') as 'photo' | 'video',
         width: asset.width,
         height: asset.height,
         duration: asset.duration ?? 0,
