@@ -202,8 +202,14 @@ export function App() {
       {screen === 'admin' && verifiedAdminPin && (
         <AdminScreen
           adminPin={verifiedAdminPin}
+          currentUserId={userProfile?.userId}
           initialOverview={adminInitialOverview}
-          onBack={() => setScreen('dashboard')}
+          onPinUpdated={(updatedPin) => setVerifiedAdminPin(updatedPin)}
+          onExitAdmin={() => {
+            setVerifiedAdminPin(null);
+            setAdminInitialOverview(null);
+            setScreen('dashboard');
+          }}
         />
       )}
 
