@@ -1,4 +1,4 @@
-const CACHE_NAME = 'swipe-gallery-pwa-v1';
+const CACHE_NAME = 'swipe-gallery-pwa-v2';
 const APP_SHELL = ['/', '/index.html', '/manifest.json', '/icon.svg', '/pwa-192.png', '/pwa-512.png'];
 
 self.addEventListener('install', (event) => {

@@ -76,6 +76,10 @@ export async function fetchCurrentUserProfile(): Promise<UserProfile | null> {
     .eq('user_id', user.id)
     .maybeSingle();
 
+  if (error) {
+    console.error('[SWIPE GALLERY] Erro ao consultar user_profiles:', error.message);
+  }
+
   if (!error && data) {
     // Update last_seen_at in background
     void supabase
@@ -93,22 +97,21 @@ export async function fetchCurrentUserProfile(): Promise<UserProfile | null> {
     };
   }
 
-  // Fallback if profile row wasn't created yet
+  // Fallback only if profile row genuinely didn't exist yet
   const fallbackName =
     (user.user_metadata?.full_name as string | undefined) ??
     user.email?.split('@')[0] ??
     'Usuário';
 
-  await supabase.from('user_profiles').upsert(
-    {
+  if (!error && !data) {
+    await supabase.from('user_profiles').insert({
       user_id: user.id,
       email: user.email ?? 'usuario@local',
       full_name: fallbackName,
       role: 'user',
       last_seen_at: new Date().toISOString(),
-    },
-    { onConflict: 'user_id' }
-  );
+    });
+  }
 
   return {
     userId: user.id,
