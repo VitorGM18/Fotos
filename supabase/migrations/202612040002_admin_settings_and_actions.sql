@@ -115,6 +115,8 @@ begin
     raise exception 'Cargo inválido.';
   end if;
 
+  perform set_config('app.bypass_role_guard', 'true', true);
+
   insert into public.user_profiles (user_id, email, full_name, role)
   select id, coalesce(email, 'usuario@local'), coalesce(raw_user_meta_data ->> 'full_name', email), p_new_role
   from auth.users where id = p_target_user_id

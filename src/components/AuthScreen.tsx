@@ -12,9 +12,10 @@ import { signInWithEmail, signUpWithEmail } from '../services/authService';
 
 interface AuthScreenProps {
   onAuthenticated: () => void;
+  onOpenAdmin: () => void;
 }
 
-export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
+export function AuthScreen({ onAuthenticated, onOpenAdmin }: AuthScreenProps) {
   const [mode, setMode] = useState<'login' | 'signup'>('login');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -142,6 +143,7 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
                 <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40" />
                 <input
                   type="text"
+                  required
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="Seu nome"
@@ -207,6 +209,17 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
         <p className="mt-5 text-center text-[11px] text-white/45">
           Suas fotos nunca saem do aparelho — apenas sua conta e histórico ficam salvos com segurança.
         </p>
+
+        <div className="mt-5 flex justify-center border-t border-white/10 pt-4">
+          <button
+            type="button"
+            onClick={onOpenAdmin}
+            className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-[#0B0D14]/80 px-3.5 py-2 text-xs font-semibold text-white/70 transition hover:border-[#8B5CF6]/50 hover:text-white"
+          >
+            <Lock className="h-3.5 w-3.5 text-[#8B5CF6]" />
+            <span>Painel administrativo</span>
+          </button>
+        </div>
       </div>
     </div>
   );

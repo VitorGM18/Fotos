@@ -117,6 +117,15 @@ export async function loadSessionHistory(): Promise<SessionHistoryItem[]> {
     }
   }
 
+  if (isSupabaseConfigured) {
+    try {
+      const raw = localStorage.getItem(LOCAL_SESSIONS_KEY);
+      return raw ? (JSON.parse(raw) as SessionHistoryItem[]) : [];
+    } catch {
+      return [];
+    }
+  }
+
   try {
     const res = await fetch('/api/sessions');
     const contentType = res.headers.get('content-type') ?? '';
@@ -154,31 +163,33 @@ export async function saveSessionRecord(
     // Ignore
   }
 
-  if (isSupabaseConfigured && supabase) {
-    const userId = await ensureSupabaseUserId();
-    if (userId) {
-      await supabase.from('swipe_sessions').upsert(
-        {
-          id: entry.id,
-          user_id: userId,
-          platform: 'web',
-          status: meta.status,
-          filter_key: meta.filterKey,
-          filter_label: entry.filterLabel,
-          sort_by: meta.sortBy,
-          sort_order: meta.sortOrder,
-          reviewed_count: entry.reviewedCount,
-          kept_count: entry.keptCount,
-          marked_delete_count: entry.markedDeleteCount,
-          deleted_count: entry.deletedCount,
-          freed_bytes: entry.freedBytes,
-          started_at: entry.startedAt,
-          ended_at: meta.status === 'completed' ? entry.endedAt : null,
-        },
-        { onConflict: 'id' }
-      );
-      return;
+  if (isSupabaseConfigured) {
+    if (supabase) {
+      const userId = await ensureSupabaseUserId();
+      if (userId) {
+        await supabase.from('swipe_sessions').upsert(
+          {
+            id: entry.id,
+            user_id: userId,
+            platform: 'web',
+            status: meta.status,
+            filter_key: meta.filterKey,
+            filter_label: entry.filterLabel,
+            sort_by: meta.sortBy,
+            sort_order: meta.sortOrder,
+            reviewed_count: entry.reviewedCount,
+            kept_count: entry.keptCount,
+            marked_delete_count: entry.markedDeleteCount,
+            deleted_count: entry.deletedCount,
+            freed_bytes: entry.freedBytes,
+            started_at: entry.startedAt,
+            ended_at: meta.status === 'completed' ? entry.endedAt : null,
+          },
+          { onConflict: 'id' }
+        );
+      }
     }
+    return;
   }
 
   try {

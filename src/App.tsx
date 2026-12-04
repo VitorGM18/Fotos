@@ -98,7 +98,39 @@ export function App() {
   }
 
   if (isSupabaseConfigured && !userProfile) {
-    return <AuthScreen onAuthenticated={() => void refreshProfile()} />;
+    return (
+      <>
+        {screen === 'admin' && verifiedAdminPin ? (
+          <AdminScreen
+            adminPin={verifiedAdminPin}
+            currentUserId={undefined}
+            initialOverview={adminInitialOverview}
+            onPinUpdated={(updatedPin) => setVerifiedAdminPin(updatedPin)}
+            onExitAdmin={() => {
+              setVerifiedAdminPin(null);
+              setAdminInitialOverview(null);
+              setScreen('dashboard');
+            }}
+          />
+        ) : (
+          <AuthScreen
+            onAuthenticated={() => void refreshProfile()}
+            onOpenAdmin={() => setAdminPinOpen(true)}
+          />
+        )}
+
+        <AdminPinModal
+          open={adminPinOpen}
+          onClose={() => setAdminPinOpen(false)}
+          onVerified={(pin, overview) => {
+            setVerifiedAdminPin(pin);
+            setAdminInitialOverview(overview);
+            setAdminPinOpen(false);
+            setScreen('admin');
+          }}
+        />
+      </>
+    );
   }
 
   return (
