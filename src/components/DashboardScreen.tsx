@@ -11,6 +11,7 @@ import {
   Image as ImageIcon,
   Layers,
   Loader2,
+  Lock,
   LogOut,
   Play,
   Shield,
@@ -543,6 +544,24 @@ export function DashboardScreen({
             </div>
           )}
         </section>
+
+        {/* Footer com botão discreto "Painel administrativo" */}
+        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-6 text-xs text-white/45">
+          <div className="flex items-center gap-2">
+            <Sparkles className="h-4 w-4 text-[#8B5CF6]" />
+            <span className="font-bold tracking-wider text-white/75">SWIPE GALLERY</span>
+            <span>• Privacidade local</span>
+          </div>
+
+          <button
+            type="button"
+            onClick={onOpenAdmin}
+            className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-[#171A24]/90 px-3.5 py-2 text-xs font-semibold text-white/75 transition hover:border-[#8B5CF6]/50 hover:text-white"
+          >
+            <Lock className="h-3.5 w-3.5 text-white/60" />
+            <span>Painel administrativo</span>
+          </button>
+        </footer>
       </div>
     </div>
   );

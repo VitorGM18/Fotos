@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, Info, Loader2, X } from 'lucide-react';
+import { AdminPinModal } from './components/AdminPinModal';
 import { AdminScreen } from './components/AdminScreen';
 import { AuthScreen } from './components/AuthScreen';
 import { DashboardScreen } from './components/DashboardScreen';
@@ -9,11 +10,14 @@ import { SwipeStage } from './components/SwipeStage';
 import { useSwipeGallery } from './hooks/useSwipeGallery';
 import { fetchCurrentUserProfile, signOutUser } from './services/authService';
 import { isSupabaseConfigured, supabase } from './services/supabaseClient';
-import type { UserProfile } from './types/swipe';
+import type { AdminOverview, UserProfile } from './types/swipe';
 
 export function App() {
   const [authLoading, setAuthLoading] = useState(isSupabaseConfigured);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
+  const [adminPinOpen, setAdminPinOpen] = useState(false);
+  const [verifiedAdminPin, setVerifiedAdminPin] = useState<string | null>(null);
+  const [adminInitialOverview, setAdminInitialOverview] = useState<AdminOverview | null>(null);
 
   const refreshProfile = useCallback(async () => {
     if (!isSupabaseConfigured) {
@@ -147,7 +151,13 @@ export function App() {
           onSortByChange={setSortBy}
           onSortOrderToggle={() => setSortOrder((o) => (o === 'desc' ? 'asc' : 'desc'))}
           onOpenPermissions={() => setPermissionModalOpen(true)}
-          onOpenAdmin={() => setScreen('admin')}
+          onOpenAdmin={() => {
+            if (verifiedAdminPin) {
+              setScreen('admin');
+            } else {
+              setAdminPinOpen(true);
+            }
+          }}
           onSignOut={() => void handleSignOut()}
           onConnectFolder={connectFolder}
           onImportFiles={importFiles}
@@ -189,9 +199,24 @@ export function App() {
         />
       )}
 
-      {screen === 'admin' && userProfile?.role === 'admin' && (
-        <AdminScreen onBack={() => setScreen('dashboard')} />
+      {screen === 'admin' && verifiedAdminPin && (
+        <AdminScreen
+          adminPin={verifiedAdminPin}
+          initialOverview={adminInitialOverview}
+          onBack={() => setScreen('dashboard')}
+        />
       )}
+
+      <AdminPinModal
+        open={adminPinOpen}
+        onClose={() => setAdminPinOpen(false)}
+        onVerified={(pin, overview) => {
+          setVerifiedAdminPin(pin);
+          setAdminInitialOverview(overview);
+          setAdminPinOpen(false);
+          setScreen('admin');
+        }}
+      />
 
       <GalleryPermissionModal
         open={permissionModalOpen}

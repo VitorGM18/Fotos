@@ -9,35 +9,39 @@ import {
   Shield,
   Users,
 } from 'lucide-react';
-import { fetchAdminOverview } from '../services/authService';
+import { fetchAdminOverviewByPin } from '../services/authService';
 import type { AdminOverview } from '../types/swipe';
 import { formatBytes, formatDateTime, formatSessionDate } from '../utils/format';
 
 interface AdminScreenProps {
+  adminPin: string;
+  initialOverview?: AdminOverview | null;
   onBack: () => void;
 }
 
-export function AdminScreen({ onBack }: AdminScreenProps) {
-  const [overview, setOverview] = useState<AdminOverview | null>(null);
-  const [loading, setLoading] = useState(true);
+export function AdminScreen({ adminPin, initialOverview = null, onBack }: AdminScreenProps) {
+  const [overview, setOverview] = useState<AdminOverview | null>(initialOverview);
+  const [loading, setLoading] = useState(!initialOverview);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [search, setSearch] = useState('');
 
   const loadData = useCallback(async () => {
     setLoading(true);
     setErrorMsg(null);
-    const res = await fetchAdminOverview();
+    const res = await fetchAdminOverviewByPin(adminPin);
     if (res.error || !res.data) {
       setErrorMsg(res.error ?? 'Não foi possível carregar os dados de administrador.');
     } else {
       setOverview(res.data);
     }
     setLoading(false);
-  }, []);
+  }, [adminPin]);
 
   useEffect(() => {
-    void loadData();
-  }, [loadData]);
+    if (!initialOverview) {
+      void loadData();
+    }
+  }, [initialOverview, loadData]);
 
   const filteredUsers = useMemo(() => {
     if (!overview) return [];

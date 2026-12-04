@@ -123,6 +123,31 @@ export async function fetchCurrentUserProfile(): Promise<UserProfile | null> {
   };
 }
 
+export async function fetchAdminOverviewByPin(pin: string): Promise<{
+  data: AdminOverview | null;
+  error?: string;
+}> {
+  if (!isSupabaseConfigured || !supabase) {
+    return { data: null, error: 'Supabase não configurado.' };
+  }
+
+  const { data, error } = await supabase.rpc('get_admin_overview', { p_pin: pin });
+  if (error) {
+    if (error.message.toLowerCase().includes('pin')) {
+      return { data: null, error: 'PIN de administrador incorreto.' };
+    }
+    if (error.message.toLowerCase().includes('get_admin_overview')) {
+      return {
+        data: null,
+        error: 'Função get_admin_overview não encontrada no Supabase. Execute a SQL do PIN primeiro.',
+      };
+    }
+    return { data: null, error: error.message };
+  }
+
+  return { data: data as AdminOverview };
+}
+
 export async function fetchAdminOverview(): Promise<{
   data: AdminOverview | null;
   error?: string;
