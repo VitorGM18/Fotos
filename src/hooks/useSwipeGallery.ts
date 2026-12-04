@@ -420,6 +420,40 @@ export function useSwipeGallery() {
     setMarkedDeleteIds(new Set());
   }, []);
 
+  const markBatchForDeletion = useCallback(
+    (itemsToMark: AnalyzedMedia[]) => {
+      if (itemsToMark.length === 0) {
+        notify('Nenhum item encontrado para selecionar.', 'info');
+        return;
+      }
+      const ids = itemsToMark.map((i) => i.id);
+      setMarkedDeleteIds((prev) => {
+        const next = new Set(prev);
+        for (const id of ids) next.add(id);
+        return next;
+      });
+      setKeptIds((prev) => {
+        const next = new Set(prev);
+        for (const id of ids) next.delete(id);
+        return next;
+      });
+      for (const item of itemsToMark) {
+        void syncMediaDecision(sessionId, item, 'marked_delete');
+      }
+      setScreen('review');
+    },
+    [notify, sessionId]
+  );
+
+  const selectAllFilteredForDeletion = useCallback(() => {
+    markBatchForDeletion(filteredPool);
+  }, [filteredPool, markBatchForDeletion]);
+
+  const selectReclaimableForDeletion = useCallback(() => {
+    const reclaimable = analyzedMedia.filter((m) => m.isPotentiallyReclaimable);
+    markBatchForDeletion(reclaimable);
+  }, [analyzedMedia, markBatchForDeletion]);
+
   const confirmDeleteItems = useCallback(
     async (idsToConfirm: string[]) => {
       if (idsToConfirm.length === 0) return;
@@ -513,11 +547,14 @@ export function useSwipeGallery() {
       large: analyzedMedia.filter((m) => m.isLarge).length,
     };
 
+    const reclaimableCount = analyzedMedia.filter((m) => m.isPotentiallyReclaimable).length;
+
     return {
       photoCount,
       videoCount,
       totalUsedBytes,
       potentiallyReclaimableBytes,
+      reclaimableCount,
       keptCount: keptIds.size,
       markedItems,
       markedCount: markedItems.length,
@@ -565,6 +602,8 @@ export function useSwipeGallery() {
     finishSwipeToDashboard,
     toggleMarkedDelete,
     clearMarkedDeletes,
+    selectAllFilteredForDeletion,
+    selectReclaimableForDeletion,
     confirmDeleteItems,
   };
 }

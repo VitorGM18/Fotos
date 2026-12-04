@@ -266,6 +266,24 @@ export default function App() {
               <Text style={styles.ctaText}>COMEÇAR ORGANIZAÇÃO ({queue.length})</Text>
             </TouchableOpacity>
 
+            {filteredAssets.length > 0 && (
+              <TouchableOpacity
+                style={styles.selectAllBtn}
+                onPress={() => {
+                  setDeleteIds((prev) => {
+                    const next = new Set(prev);
+                    for (const item of filteredAssets) next.add(item.id);
+                    return next;
+                  });
+                  setScreen('review');
+                }}
+              >
+                <Text style={styles.selectAllText}>
+                  Selecionar todas deste filtro ({filteredAssets.length})
+                </Text>
+              </TouchableOpacity>
+            )}
+
             {markedItems.length > 0 && (
               <TouchableOpacity
                 style={styles.reviewBtn}
@@ -399,6 +417,8 @@ const styles = StyleSheet.create({
   pillText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
   cta: { backgroundColor: '#6366F1', paddingVertical: 16, borderRadius: 18, alignItems: 'center' },
   ctaText: { color: '#FFFFFF', fontWeight: '900', fontSize: 14 },
+  selectAllBtn: { backgroundColor: '#171A24', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', paddingVertical: 13, borderRadius: 18, alignItems: 'center' },
+  selectAllText: { color: '#FFFFFF', fontWeight: '700', fontSize: 13 },
   reviewBtn: { backgroundColor: 'rgba(239,68,68,0.16)', paddingVertical: 14, borderRadius: 18, alignItems: 'center' },
   reviewBtnText: { color: '#EF4444', fontWeight: '800' },
   sectionTitle: { color: '#FFFFFF', fontWeight: '800', marginTop: 8 },

@@ -40,6 +40,8 @@ export function App() {
     finishSwipeToDashboard,
     toggleMarkedDelete,
     clearMarkedDeletes,
+    selectAllFilteredForDeletion,
+    selectReclaimableForDeletion,
     confirmDeleteItems,
   } = useSwipeGallery();
 
@@ -95,6 +97,8 @@ export function App() {
           onConnectFolder={connectFolder}
           onImportFiles={importFiles}
           onStartOrganization={startOrganization}
+          onSelectAllFiltered={selectAllFilteredForDeletion}
+          onSelectReclaimable={selectReclaimableForDeletion}
           onOpenReview={() => setScreen('review')}
         />
       )}

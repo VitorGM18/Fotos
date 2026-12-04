@@ -35,6 +35,7 @@ interface DashboardScreenProps {
     videoCount: number;
     totalUsedBytes: number;
     potentiallyReclaimableBytes: number;
+    reclaimableCount: number;
     keptCount: number;
     markedCount: number;
     markedBytes: number;
@@ -56,6 +57,8 @@ interface DashboardScreenProps {
   onConnectFolder: () => void;
   onImportFiles: (files: FileList, replace: boolean) => void;
   onStartOrganization: () => void;
+  onSelectAllFiltered: () => void;
+  onSelectReclaimable: () => void;
   onOpenReview: () => void;
 }
 
@@ -91,6 +94,8 @@ export function DashboardScreen({
   onConnectFolder,
   onImportFiles,
   onStartOrganization,
+  onSelectAllFiltered,
+  onSelectReclaimable,
   onOpenReview,
 }: DashboardScreenProps) {
   const [dragOver, setDragOver] = useState(false);
@@ -431,6 +436,34 @@ export function DashboardScreen({
               COMEÇAR ORGANIZAÇÃO {filteredCount > 0 ? `(${filteredCount})` : ''}
             </span>
           </button>
+
+          {hasMedia && (filteredCount > 0 || metrics.reclaimableCount > 0) && (
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              {filteredCount > 0 && (
+                <button
+                  type="button"
+                  onClick={onSelectAllFiltered}
+                  disabled={isAnalyzing}
+                  className="flex items-center justify-center gap-2 rounded-2xl border border-white/10 bg-[#0B0D14]/80 px-4 py-3 text-xs font-bold text-white/85 transition hover:border-[#EF4444]/40 hover:text-[#EF4444]"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>Selecionar todas deste filtro ({filteredCount})</span>
+                </button>
+              )}
+
+              {metrics.reclaimableCount > 0 && (
+                <button
+                  type="button"
+                  onClick={onSelectReclaimable}
+                  disabled={isAnalyzing}
+                  className="flex items-center justify-center gap-2 rounded-2xl border border-[#22C55E]/30 bg-[#22C55E]/10 px-4 py-3 text-xs font-bold text-[#22C55E] transition hover:bg-[#22C55E] hover:text-white"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>Marcar sugeridas pela IA ({metrics.reclaimableCount})</span>
+                </button>
+              )}
+            </div>
+          )}
         </section>
 
         {/* Session History */}

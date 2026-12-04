@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   Check,
+  CheckCheck,
   Info,
   Play,
   ShieldAlert,
@@ -24,20 +25,41 @@ interface ReviewDeletesScreenProps {
 export function ReviewDeletesScreen({
   markedItems,
   hasFolderWriteAccess,
-  onToggleItem,
+  onToggleItem: _onToggleItem,
   onCancelSelection,
   onConfirmDelete,
   onBack,
 }: ReviewDeletesScreenProps) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [uncheckedIds, setUncheckedIds] = useState<Set<string>>(new Set());
 
-  const totalBytes = markedItems.reduce((s, i) => s + i.sizeBytes, 0);
+  const checkedItems = markedItems.filter((i) => !uncheckedIds.has(i.id));
+  const allChecked = markedItems.length > 0 && checkedItems.length === markedItems.length;
+  const totalBytes = checkedItems.reduce((s, i) => s + i.sizeBytes, 0);
+
+  const toggleLocalCheck = (id: string) => {
+    setUncheckedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectAll = () => {
+    if (allChecked) {
+      setUncheckedIds(new Set(markedItems.map((i) => i.id)));
+    } else {
+      setUncheckedIds(new Set());
+    }
+  };
 
   const handleConfirm = async () => {
+    if (checkedItems.length === 0) return;
     setDeleting(true);
     try {
-      await onConfirmDelete(markedItems.map((i) => i.id));
+      await onConfirmDelete(checkedItems.map((i) => i.id));
       setConfirmOpen(false);
     } finally {
       setDeleting(false);
@@ -63,21 +85,31 @@ export function ReviewDeletesScreen({
             <div>
               <h1 className="text-lg font-extrabold text-white">Revisar exclusões</h1>
               <p className="text-xs text-white/60">
-                {markedItems.length}{' '}
-                {markedItems.length === 1 ? 'arquivo marcado' : 'arquivos marcados'} •{' '}
+                {checkedItems.length} de {markedItems.length}{' '}
+                {markedItems.length === 1 ? 'arquivo selecionado' : 'arquivos selecionados'} •{' '}
                 <strong className="text-[#EF4444]">{formatBytes(totalBytes)}</strong>
               </p>
             </div>
           </div>
 
           {markedItems.length > 0 && (
-            <button
-              type="button"
-              onClick={onCancelSelection}
-              className="rounded-2xl border border-white/10 bg-[#171A24] px-4 py-2.5 text-xs font-bold text-white/80 transition hover:bg-white/10 hover:text-white"
-            >
-              Cancelar seleção
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={toggleSelectAll}
+                className="inline-flex items-center gap-1.5 rounded-2xl border border-[#8B5CF6]/40 bg-[#8B5CF6]/15 px-3.5 py-2.5 text-xs font-bold text-white transition hover:bg-[#8B5CF6]"
+              >
+                <CheckCheck className="h-4 w-4" />
+                <span>{allChecked ? 'Desmarcar todas' : 'Selecionar todas'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={onCancelSelection}
+                className="rounded-2xl border border-white/10 bg-[#171A24] px-4 py-2.5 text-xs font-bold text-white/80 transition hover:bg-white/10 hover:text-white"
+              >
+                Cancelar seleção
+              </button>
+            </div>
           )}
         </header>
 
@@ -109,11 +141,17 @@ export function ReviewDeletesScreen({
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
-            {markedItems.map((item) => (
+            {markedItems.map((item) => {
+              const isChecked = !uncheckedIds.has(item.id);
+              return (
               <div
                 key={item.id}
-                onClick={() => onToggleItem(item.id)}
-                className="group relative cursor-pointer overflow-hidden rounded-2xl border border-[#EF4444]/40 bg-[#171A24] transition hover:border-[#EF4444]"
+                onClick={() => toggleLocalCheck(item.id)}
+                className={`group relative cursor-pointer overflow-hidden rounded-2xl border bg-[#171A24] transition ${
+                  isChecked
+                    ? 'border-[#EF4444]/60 hover:border-[#EF4444]'
+                    : 'border-white/10 opacity-60 hover:opacity-90'
+                }`}
               >
                 <div className="relative aspect-square w-full bg-black">
                   {item.kind === 'video' ? (
@@ -137,7 +175,13 @@ export function ReviewDeletesScreen({
                     />
                   )}
 
-                  <span className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-[#EF4444] text-white shadow">
+                  <span
+                    className={`absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full shadow transition ${
+                      isChecked
+                        ? 'bg-[#EF4444] text-white'
+                        : 'border border-white/40 bg-black/50 text-transparent'
+                    }`}
+                  >
                     <Check className="h-4 w-4" />
                   </span>
 
@@ -149,11 +193,13 @@ export function ReviewDeletesScreen({
                 <div className="p-2.5">
                   <p className="truncate text-xs font-bold text-white">{item.name}</p>
                   <p className="text-[11px] text-white/50">
-                    {formatDateTime(item.createdAt)} • Clique para desmarcar
+                    {formatDateTime(item.createdAt)} •{' '}
+                    {isChecked ? 'Clique para desmarcar' : 'Clique para selecionar'}
                   </p>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
@@ -169,10 +215,11 @@ export function ReviewDeletesScreen({
             <button
               type="button"
               onClick={() => setConfirmOpen(true)}
-              className="inline-flex items-center gap-2 rounded-2xl bg-[#EF4444] px-6 py-3.5 text-xs font-black tracking-wide text-white shadow-glowRed transition hover:bg-red-500"
+              disabled={checkedItems.length === 0}
+              className="inline-flex items-center gap-2 rounded-2xl bg-[#EF4444] px-6 py-3.5 text-xs font-black tracking-wide text-white shadow-glowRed transition hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-45"
             >
               <Trash2 className="h-4 w-4" />
-              <span>Confirmar exclusão ({markedItems.length})</span>
+              <span>Confirmar exclusão ({checkedItems.length})</span>
             </button>
           </div>
         </div>
@@ -205,7 +252,7 @@ export function ReviewDeletesScreen({
             <div className="mt-5 grid grid-cols-2 gap-3">
               <div className="rounded-2xl border border-white/10 bg-[#0B0D14] p-3.5">
                 <p className="text-[11px] font-semibold uppercase text-white/50">Arquivos</p>
-                <p className="mt-1 text-xl font-extrabold text-white">{markedItems.length}</p>
+                <p className="mt-1 text-xl font-extrabold text-white">{checkedItems.length}</p>
               </div>
               <div className="rounded-2xl border border-[#22C55E]/25 bg-[#22C55E]/10 p-3.5">
                 <p className="text-[11px] font-semibold uppercase text-[#22C55E]">Espaço</p>
