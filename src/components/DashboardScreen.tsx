@@ -11,7 +11,9 @@ import {
   Image as ImageIcon,
   Layers,
   Loader2,
+  LogOut,
   Play,
+  Shield,
   ShieldCheck,
   Smartphone,
   Sparkles,
@@ -24,6 +26,7 @@ import type {
   SessionHistoryItem,
   SortBy,
   SortOrder,
+  UserProfile,
 } from '../types/swipe';
 import { supportsDirectoryPicker } from '../utils/fileLoader';
 import { formatBytes, formatSessionDate, getGreeting } from '../utils/format';
@@ -46,6 +49,7 @@ interface DashboardScreenProps {
   analyzePercent: number;
   folderInfo: { name: string; hasWriteAccess: boolean } | null;
   permissionStatus: GalleryPermissionStatus;
+  userProfile: UserProfile | null;
   filter: OrganizationFilter;
   sortBy: SortBy;
   sortOrder: SortOrder;
@@ -54,6 +58,8 @@ interface DashboardScreenProps {
   onSortByChange: (s: SortBy) => void;
   onSortOrderToggle: () => void;
   onOpenPermissions: () => void;
+  onOpenAdmin: () => void;
+  onSignOut: () => void;
   onConnectFolder: () => void;
   onImportFiles: (files: FileList, replace: boolean) => void;
   onStartOrganization: () => void;
@@ -83,6 +89,7 @@ export function DashboardScreen({
   analyzePercent,
   folderInfo,
   permissionStatus,
+  userProfile,
   filter,
   sortBy,
   sortOrder,
@@ -91,6 +98,8 @@ export function DashboardScreen({
   onSortByChange,
   onSortOrderToggle,
   onOpenPermissions,
+  onOpenAdmin,
+  onSignOut,
   onConnectFolder,
   onImportFiles,
   onStartOrganization,
@@ -135,7 +144,8 @@ export function DashboardScreen({
                 SWIPE GALLERY
               </span>
               <p className="text-xs font-medium text-white/60">
-                {getGreeting()}! Organize sua galeria deslizando.
+                {getGreeting()}
+                {userProfile?.fullName ? `, ${userProfile.fullName}` : ''}! Organize sua galeria deslizando.
               </p>
             </div>
           </div>
@@ -172,6 +182,29 @@ export function DashboardScreen({
               >
                 <Download className="h-4 w-4" />
                 <span>Instalar App</span>
+              </button>
+            )}
+
+            {userProfile?.role === 'admin' && (
+              <button
+                type="button"
+                onClick={onOpenAdmin}
+                className="inline-flex items-center gap-2 rounded-2xl border border-[#8B5CF6]/50 bg-[#8B5CF6]/20 px-3.5 py-2.5 text-xs font-bold text-white backdrop-blur-xl transition hover:bg-[#8B5CF6]"
+              >
+                <Shield className="h-4 w-4 text-[#8B5CF6]" />
+                <span>Painel Admin</span>
+              </button>
+            )}
+
+            {userProfile && (
+              <button
+                type="button"
+                onClick={onSignOut}
+                title="Sair da conta"
+                className="inline-flex items-center gap-1.5 rounded-2xl border border-white/10 bg-[#171A24] px-3 py-2.5 text-xs font-bold text-white/75 transition hover:border-[#EF4444]/40 hover:text-[#EF4444]"
+              >
+                <LogOut className="h-4 w-4" />
+                <span className="hidden sm:inline">Sair</span>
               </button>
             )}
 

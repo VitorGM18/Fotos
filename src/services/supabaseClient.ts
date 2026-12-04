@@ -19,28 +19,12 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured
     })
   : null;
 
-let userIdPromise: Promise<string | null> | null = null;
-
 export async function ensureSupabaseUserId(): Promise<string | null> {
   if (!supabase) return null;
-  if (!userIdPromise) {
-    userIdPromise = (async () => {
-      try {
-        const { data: sessionData } = await supabase.auth.getSession();
-        if (sessionData.session?.user?.id) {
-          return sessionData.session.user.id;
-        }
-        const { data: anonData, error } = await supabase.auth.signInAnonymously();
-        if (error) {
-          userIdPromise = null;
-          return null;
-        }
-        return anonData.user?.id ?? null;
-      } catch {
-        userIdPromise = null;
-        return null;
-      }
-    })();
+  try {
+    const { data } = await supabase.auth.getSession();
+    return data.session?.user?.id ?? null;
+  } catch {
+    return null;
   }
-  return userIdPromise;
 }

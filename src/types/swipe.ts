@@ -65,7 +65,33 @@ export interface SessionHistoryItem {
   freedBytes: number;
 }
 
-export type AppScreen = 'dashboard' | 'swipe' | 'review';
+export type AppScreen = 'dashboard' | 'swipe' | 'review' | 'admin';
+
+export type UserRole = 'user' | 'admin';
+
+export interface UserProfile {
+  userId: string;
+  email: string;
+  fullName: string;
+  role: UserRole;
+  lastSeenAt: string;
+  createdAt: string;
+}
+
+export interface AdminUserSummary extends UserProfile {
+  sessionsCount: number;
+  totalFreedBytes: number;
+}
+
+export interface AdminOverview {
+  totalUsers: number;
+  adminCount: number;
+  activeLast24h: number;
+  activeLast7d: number;
+  totalSessions: number;
+  totalFreedBytes: number;
+  users: AdminUserSummary[];
+}
 
 export type GalleryPermissionStatus =
   | 'prompt'

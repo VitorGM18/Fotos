@@ -1,11 +1,44 @@
-import { CheckCircle2, Info, X } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { CheckCircle2, Info, Loader2, X } from 'lucide-react';
+import { AdminScreen } from './components/AdminScreen';
+import { AuthScreen } from './components/AuthScreen';
 import { DashboardScreen } from './components/DashboardScreen';
 import { GalleryPermissionModal } from './components/GalleryPermissionModal';
 import { ReviewDeletesScreen } from './components/ReviewDeletesScreen';
 import { SwipeStage } from './components/SwipeStage';
 import { useSwipeGallery } from './hooks/useSwipeGallery';
+import { fetchCurrentUserProfile, signOutUser } from './services/authService';
+import { isSupabaseConfigured, supabase } from './services/supabaseClient';
+import type { UserProfile } from './types/swipe';
 
 export function App() {
+  const [authLoading, setAuthLoading] = useState(isSupabaseConfigured);
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
+
+  const refreshProfile = useCallback(async () => {
+    if (!isSupabaseConfigured) {
+      setAuthLoading(false);
+      return;
+    }
+    const profile = await fetchCurrentUserProfile();
+    setUserProfile(profile);
+    setAuthLoading(false);
+  }, []);
+
+  useEffect(() => {
+    void refreshProfile();
+    if (!supabase) return;
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!session) {
+        setUserProfile(null);
+        setAuthLoading(false);
+      } else {
+        void refreshProfile();
+      }
+    });
+    return () => sub.subscription.unsubscribe();
+  }, [refreshProfile]);
+
   const {
     screen,
     setScreen,
@@ -44,6 +77,25 @@ export function App() {
     selectReclaimableForDeletion,
     confirmDeleteItems,
   } = useSwipeGallery();
+
+  const handleSignOut = async () => {
+    await signOutUser();
+    setUserProfile(null);
+    setScreen('dashboard');
+  };
+
+  if (authLoading) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#0B0D14] text-white">
+        <Loader2 className="h-8 w-8 animate-spin text-[#8B5CF6]" />
+        <p className="text-xs font-semibold text-white/65">Verificando sua conta...</p>
+      </div>
+    );
+  }
+
+  if (isSupabaseConfigured && !userProfile) {
+    return <AuthScreen onAuthenticated={() => void refreshProfile()} />;
+  }
 
   return (
     <>
@@ -86,6 +138,7 @@ export function App() {
           analyzePercent={analyzePercent}
           folderInfo={folderInfo}
           permissionStatus={permissionStatus}
+          userProfile={userProfile}
           filter={filter}
           sortBy={sortBy}
           sortOrder={sortOrder}
@@ -94,6 +147,8 @@ export function App() {
           onSortByChange={setSortBy}
           onSortOrderToggle={() => setSortOrder((o) => (o === 'desc' ? 'asc' : 'desc'))}
           onOpenPermissions={() => setPermissionModalOpen(true)}
+          onOpenAdmin={() => setScreen('admin')}
+          onSignOut={() => void handleSignOut()}
           onConnectFolder={connectFolder}
           onImportFiles={importFiles}
           onStartOrganization={startOrganization}
@@ -132,6 +187,10 @@ export function App() {
           onConfirmDelete={confirmDeleteItems}
           onBack={() => setScreen('dashboard')}
         />
+      )}
+
+      {screen === 'admin' && userProfile?.role === 'admin' && (
+        <AdminScreen onBack={() => setScreen('dashboard')} />
       )}
 
       <GalleryPermissionModal
