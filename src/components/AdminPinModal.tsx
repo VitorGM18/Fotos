@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { AlertCircle, KeyRound, Loader2, Lock, X } from 'lucide-react';
-import { fetchAdminOverviewByPin } from '../services/authService';
+import { startAdminSession } from '../services/authService';
 import type { AdminOverview } from '../types/swipe';
 
 interface AdminPinModalProps {
   open: boolean;
   onClose: () => void;
-  onVerified: (pin: string, overview: AdminOverview) => void;
+  onVerified: (token: string, overview: AdminOverview) => void;
 }
 
 export function AdminPinModal({ open, onClose, onVerified }: AdminPinModalProps) {
@@ -25,14 +25,13 @@ export function AdminPinModal({ open, onClose, onVerified }: AdminPinModalProps)
     setLoading(true);
     setErrorMsg(null);
     try {
-      const res = await fetchAdminOverviewByPin(pin.trim());
-      if (res.error || !res.data) {
+      const res = await startAdminSession(pin.trim());
+      if (res.error || !res.token || !res.overview) {
         setErrorMsg(res.error ?? 'PIN incorreto.');
         return;
       }
-      const verifiedPin = pin.trim();
       setPin('');
-      onVerified(verifiedPin, res.data);
+      onVerified(res.token, res.overview);
     } finally {
       setLoading(false);
     }

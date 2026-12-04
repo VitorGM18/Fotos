@@ -8,7 +8,7 @@ import { GalleryPermissionModal } from './components/GalleryPermissionModal';
 import { ReviewDeletesScreen } from './components/ReviewDeletesScreen';
 import { SwipeStage } from './components/SwipeStage';
 import { useSwipeGallery } from './hooks/useSwipeGallery';
-import { fetchCurrentUserProfile, signOutUser } from './services/authService';
+import { fetchCurrentUserProfile, revokeAdminSession, signOutUser } from './services/authService';
 import { isSupabaseConfigured, supabase } from './services/supabaseClient';
 import type { AdminOverview, UserProfile } from './types/swipe';
 
@@ -16,8 +16,17 @@ export function App() {
   const [authLoading, setAuthLoading] = useState(isSupabaseConfigured);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [adminPinOpen, setAdminPinOpen] = useState(false);
-  const [verifiedAdminPin, setVerifiedAdminPin] = useState<string | null>(null);
+  const [adminToken, setAdminToken] = useState<string | null>(null);
   const [adminInitialOverview, setAdminInitialOverview] = useState<AdminOverview | null>(null);
+
+  const exitAdminSession = useCallback(() => {
+    if (adminToken) {
+      void revokeAdminSession(adminToken);
+    }
+    setAdminToken(null);
+    setAdminInitialOverview(null);
+    setScreen('dashboard');
+  }, [adminToken]);
 
   const refreshProfile = useCallback(async () => {
     if (!isSupabaseConfigured) {
@@ -100,17 +109,12 @@ export function App() {
   if (isSupabaseConfigured && !userProfile) {
     return (
       <>
-        {screen === 'admin' && verifiedAdminPin ? (
+        {screen === 'admin' && adminToken ? (
           <AdminScreen
-            adminPin={verifiedAdminPin}
+            adminToken={adminToken}
             currentUserId={undefined}
             initialOverview={adminInitialOverview}
-            onPinUpdated={(updatedPin) => setVerifiedAdminPin(updatedPin)}
-            onExitAdmin={() => {
-              setVerifiedAdminPin(null);
-              setAdminInitialOverview(null);
-              setScreen('dashboard');
-            }}
+            onExitAdmin={exitAdminSession}
           />
         ) : (
           <AuthScreen
@@ -122,8 +126,8 @@ export function App() {
         <AdminPinModal
           open={adminPinOpen}
           onClose={() => setAdminPinOpen(false)}
-          onVerified={(pin, overview) => {
-            setVerifiedAdminPin(pin);
+          onVerified={(token, overview) => {
+            setAdminToken(token);
             setAdminInitialOverview(overview);
             setAdminPinOpen(false);
             setScreen('admin');
@@ -184,7 +188,7 @@ export function App() {
           onSortOrderToggle={() => setSortOrder((o) => (o === 'desc' ? 'asc' : 'desc'))}
           onOpenPermissions={() => setPermissionModalOpen(true)}
           onOpenAdmin={() => {
-            if (verifiedAdminPin) {
+            if (adminToken) {
               setScreen('admin');
             } else {
               setAdminPinOpen(true);
@@ -231,25 +235,20 @@ export function App() {
         />
       )}
 
-      {screen === 'admin' && verifiedAdminPin && (
+      {screen === 'admin' && adminToken && (
         <AdminScreen
-          adminPin={verifiedAdminPin}
+          adminToken={adminToken}
           currentUserId={userProfile?.userId}
           initialOverview={adminInitialOverview}
-          onPinUpdated={(updatedPin) => setVerifiedAdminPin(updatedPin)}
-          onExitAdmin={() => {
-            setVerifiedAdminPin(null);
-            setAdminInitialOverview(null);
-            setScreen('dashboard');
-          }}
+          onExitAdmin={exitAdminSession}
         />
       )}
 
       <AdminPinModal
         open={adminPinOpen}
         onClose={() => setAdminPinOpen(false)}
-        onVerified={(pin, overview) => {
-          setVerifiedAdminPin(pin);
+        onVerified={(token, overview) => {
+          setAdminToken(token);
           setAdminInitialOverview(overview);
           setAdminPinOpen(false);
           setScreen('admin');

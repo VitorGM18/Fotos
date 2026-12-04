@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   AlertCircle,
@@ -17,27 +17,28 @@ import {
   X,
 } from 'lucide-react';
 import {
-  adminRemoveUser,
-  adminSetUserRole,
-  fetchAdminOverviewByPin,
-  updateAdminPin,
+  adminRemoveUserWithToken,
+  adminSetUserRoleWithToken,
+  fetchAdminOverviewByToken,
+  updateAdminPinWithToken,
 } from '../services/authService';
 import type { AdminOverview, AdminUserSummary, UserRole } from '../types/swipe';
 import { formatBytes, formatDateTime, formatSessionDate } from '../utils/format';
 
 interface AdminScreenProps {
-  adminPin: string;
+  adminToken: string;
   currentUserId?: string;
   initialOverview?: AdminOverview | null;
-  onPinUpdated: (newPin: string) => void;
   onExitAdmin: () => void;
 }
 
+const INACTIVITY_TIMEOUT_MS = 5 * 60 * 1000; // 5 min
+const HIDDEN_TAB_TIMEOUT_MS = 2 * 60 * 1000; // 2 min
+
 export function AdminScreen({
-  adminPin,
+  adminToken,
   currentUserId,
   initialOverview = null,
-  onPinUpdated,
   onExitAdmin,
 }: AdminScreenProps) {
   const [overview, setOverview] = useState<AdminOverview | null>(initialOverview);
@@ -48,6 +49,7 @@ export function AdminScreen({
 
   // Change PIN modal state
   const [pinModalOpen, setPinModalOpen] = useState(false);
+  const [currentPinInput, setCurrentPinInput] = useState('');
   const [newPin, setNewPin] = useState('');
   const [confirmPin, setConfirmPin] = useState('');
   const [pinSaving, setPinSaving] = useState(false);
@@ -58,17 +60,54 @@ export function AdminScreen({
   const [userToRemove, setUserToRemove] = useState<AdminUserSummary | null>(null);
   const [actionBusyId, setActionBusyId] = useState<string | null>(null);
 
+  // Auto-logout by inactivity or prolonged hidden tab
+  const hiddenAtRef = useRef<number | null>(null);
+  useEffect(() => {
+    let inactivityTimer = window.setTimeout(onExitAdmin, INACTIVITY_TIMEOUT_MS);
+
+    const resetTimer = () => {
+      window.clearTimeout(inactivityTimer);
+      inactivityTimer = window.setTimeout(onExitAdmin, INACTIVITY_TIMEOUT_MS);
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        hiddenAtRef.current = Date.now();
+      } else if (hiddenAtRef.current) {
+        const elapsed = Date.now() - hiddenAtRef.current;
+        hiddenAtRef.current = null;
+        if (elapsed >= HIDDEN_TAB_TIMEOUT_MS) {
+          onExitAdmin();
+        }
+      }
+    };
+
+    const events = ['pointerdown', 'keydown', 'scroll', 'touchstart'] as const;
+    for (const ev of events) window.addEventListener(ev, resetTimer, { passive: true });
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    return () => {
+      window.clearTimeout(inactivityTimer);
+      for (const ev of events) window.removeEventListener(ev, resetTimer);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [onExitAdmin]);
+
   const loadData = useCallback(async () => {
     setLoading(true);
     setErrorMsg(null);
-    const res = await fetchAdminOverviewByPin(adminPin);
+    const res = await fetchAdminOverviewByToken(adminToken);
     if (res.error || !res.data) {
+      if (res.error?.toLowerCase().includes('expirada')) {
+        onExitAdmin();
+        return;
+      }
       setErrorMsg(res.error ?? 'Não foi possível carregar os dados de administrador.');
     } else {
       setOverview(res.data);
     }
     setLoading(false);
-  }, [adminPin]);
+  }, [adminToken, onExitAdmin]);
 
   useEffect(() => {
     if (!initialOverview) {
@@ -94,8 +133,12 @@ export function AdminScreen({
     e.preventDefault();
     setPinError(null);
     const cleanNew = newPin.trim();
-    if (cleanNew.length < 4) {
-      setPinError('O novo PIN deve ter pelo menos 4 dígitos/caracteres.');
+    if (!currentPinInput.trim()) {
+      setPinError('Informe o PIN atual.');
+      return;
+    }
+    if (cleanNew.length < 6) {
+      setPinError('O novo PIN deve ter pelo menos 6 dígitos/caracteres.');
       return;
     }
     if (cleanNew !== confirmPin.trim()) {
@@ -104,13 +147,13 @@ export function AdminScreen({
     }
     setPinSaving(true);
     try {
-      const res = await updateAdminPin(adminPin, cleanNew);
+      const res = await updateAdminPinWithToken(adminToken, currentPinInput.trim(), cleanNew);
       if (!res.ok) {
         setPinError(res.error ?? 'Erro ao alterar o PIN.');
         return;
       }
-      onPinUpdated(cleanNew);
       setPinModalOpen(false);
+      setCurrentPinInput('');
       setNewPin('');
       setConfirmPin('');
       setNotice('PIN do administrador alterado com sucesso!');
@@ -124,11 +167,9 @@ export function AdminScreen({
     const nextRole: UserRole = user.role === 'admin' ? 'user' : 'admin';
     setActionBusyId(user.userId);
     try {
-      const res = await adminSetUserRole(adminPin, user.userId, nextRole);
+      const res = await adminSetUserRoleWithToken(adminToken, user.userId, nextRole);
       if (res.ok) {
-        setNotice(
-          `${user.fullName} agora é ${nextRole === 'admin' ? 'Admin' : 'Usuário'}.`
-        );
+        setNotice(`${user.fullName} agora é ${nextRole === 'admin' ? 'Admin' : 'Usuário'}.`);
         window.setTimeout(() => setNotice(null), 3500);
         await loadData();
       } else {
@@ -143,7 +184,7 @@ export function AdminScreen({
     if (!userToRemove) return;
     setActionBusyId(userToRemove.userId);
     try {
-      const res = await adminRemoveUser(adminPin, userToRemove.userId);
+      const res = await adminRemoveUserWithToken(adminToken, userToRemove.userId);
       if (res.ok) {
         setNotice(`Acesso de ${userToRemove.email} removido.`);
         window.setTimeout(() => setNotice(null), 3500);
@@ -196,7 +237,7 @@ export function AdminScreen({
               </span>
             </div>
             <p className="text-xs text-white/60">
-              Gestão de usuários, PIN de acesso e métricas do SWIPE GALLERY
+              Sessão temporária (expira por inatividade ou ao sair)
             </p>
           </div>
 
@@ -251,15 +292,19 @@ export function AdminScreen({
           </div>
         )}
 
+        {errorMsg && (
+          <div className="flex items-center justify-between gap-2 rounded-2xl border border-[#EF4444]/40 bg-[#EF4444]/10 px-4 py-3 text-xs font-bold text-[#EF4444]">
+            <span>{errorMsg}</span>
+            <button type="button" onClick={() => setErrorMsg(null)} className="p-1">
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+
         {loading && !overview ? (
           <div className="flex min-h-[40vh] flex-col items-center justify-center gap-3 rounded-3xl border border-white/10 bg-[#171A24] p-10">
             <Loader2 className="h-8 w-8 animate-spin text-[#8B5CF6]" />
             <p className="text-xs font-semibold text-white/65">Carregando métricas de acesso...</p>
-          </div>
-        ) : errorMsg ? (
-          <div className="rounded-3xl border border-[#EF4444]/30 bg-[#171A24] p-6 text-center">
-            <Shield className="mx-auto h-10 w-10 text-[#EF4444]" />
-            <p className="mt-3 text-sm font-bold text-white">{errorMsg}</p>
           </div>
         ) : overview ? (
           <>
@@ -428,7 +473,12 @@ export function AdminScreen({
               )}
             </section>
           </>
-        ) : null}
+        ) : (
+          <div className="rounded-3xl border border-white/10 bg-[#171A24] p-6 text-center">
+            <Shield className="mx-auto h-10 w-10 text-white/30" />
+            <p className="mt-2 text-xs text-white/60">Sem dados carregados.</p>
+          </div>
+        )}
       </div>
 
       {/* Modal: Alterar PIN */}
@@ -442,7 +492,7 @@ export function AdminScreen({
                 </div>
                 <div>
                   <h3 className="text-base font-extrabold">Alterar PIN do Admin</h3>
-                  <p className="text-xs text-white/60">Mínimo de 4 dígitos/caracteres</p>
+                  <p className="text-xs text-white/60">Mínimo de 6 dígitos/caracteres</p>
                 </div>
               </div>
               <button
@@ -463,14 +513,25 @@ export function AdminScreen({
 
             <form onSubmit={handleChangePin} className="mt-4 space-y-3">
               <div>
+                <label className="mb-1 block text-xs font-bold text-white/75">PIN atual</label>
+                <input
+                  type="password"
+                  required
+                  value={currentPinInput}
+                  onChange={(e) => setCurrentPinInput(e.target.value)}
+                  placeholder="Digite o PIN atual"
+                  className="w-full rounded-2xl border border-white/10 bg-[#0B0D14] px-4 py-3 text-sm text-white outline-none focus:border-[#8B5CF6]"
+                />
+              </div>
+              <div>
                 <label className="mb-1 block text-xs font-bold text-white/75">Novo PIN</label>
                 <input
                   type="password"
                   required
-                  minLength={4}
+                  minLength={6}
                   value={newPin}
                   onChange={(e) => setNewPin(e.target.value)}
-                  placeholder="Digite o novo PIN"
+                  placeholder="Mínimo 6 caracteres"
                   className="w-full rounded-2xl border border-white/10 bg-[#0B0D14] px-4 py-3 text-sm text-white outline-none focus:border-[#8B5CF6]"
                 />
               </div>
@@ -479,7 +540,7 @@ export function AdminScreen({
                 <input
                   type="password"
                   required
-                  minLength={4}
+                  minLength={6}
                   value={confirmPin}
                   onChange={(e) => setConfirmPin(e.target.value)}
                   placeholder="Repita o novo PIN"

@@ -123,7 +123,29 @@ export async function fetchCurrentUserProfile(): Promise<UserProfile | null> {
   };
 }
 
-export async function fetchAdminOverviewByPin(pin: string): Promise<{
+export async function startAdminSession(pin: string): Promise<{
+  token: string | null;
+  overview: AdminOverview | null;
+  error?: string;
+}> {
+  if (!isSupabaseConfigured || !supabase) {
+    return { token: null, overview: null, error: 'Supabase não configurado.' };
+  }
+
+  const { data, error } = await supabase.rpc('start_admin_session', { p_pin: pin });
+  if (error) {
+    return { token: null, overview: null, error: error.message };
+  }
+
+  const payload = data as { token?: string; overview?: AdminOverview } | null;
+  if (!payload?.token || !payload?.overview) {
+    return { token: null, overview: null, error: 'Resposta inválida do servidor.' };
+  }
+
+  return { token: payload.token, overview: payload.overview };
+}
+
+export async function fetchAdminOverviewByToken(token: string): Promise<{
   data: AdminOverview | null;
   error?: string;
 }> {
@@ -131,31 +153,32 @@ export async function fetchAdminOverviewByPin(pin: string): Promise<{
     return { data: null, error: 'Supabase não configurado.' };
   }
 
-  const { data, error } = await supabase.rpc('get_admin_overview', { p_pin: pin });
-  if (error) {
-    if (error.message.toLowerCase().includes('pin')) {
-      return { data: null, error: 'PIN de administrador incorreto.' };
-    }
-    if (error.message.toLowerCase().includes('get_admin_overview')) {
-      return {
-        data: null,
-        error: 'Função get_admin_overview não encontrada no Supabase. Execute a SQL do PIN primeiro.',
-      };
-    }
-    return { data: null, error: error.message };
-  }
-
+  const { data, error } = await supabase.rpc('get_admin_overview_by_token', {
+    p_token: token,
+  });
+  if (error) return { data: null, error: error.message };
   return { data: data as AdminOverview };
 }
 
-export async function updateAdminPin(
+export async function revokeAdminSession(token: string): Promise<void> {
+  if (!isSupabaseConfigured || !supabase || !token) return;
+  try {
+    await supabase.rpc('revoke_admin_session', { p_token: token });
+  } catch {
+    // Ignore revoke failure on logout
+  }
+}
+
+export async function updateAdminPinWithToken(
+  token: string,
   currentPin: string,
   newPin: string
 ): Promise<{ ok: boolean; error?: string }> {
   if (!isSupabaseConfigured || !supabase) {
     return { ok: false, error: 'Supabase não configurado.' };
   }
-  const { error } = await supabase.rpc('update_admin_pin', {
+  const { error } = await supabase.rpc('update_admin_pin_with_token', {
+    p_token: token,
     p_current_pin: currentPin,
     p_new_pin: newPin,
   });
@@ -163,16 +186,16 @@ export async function updateAdminPin(
   return { ok: true };
 }
 
-export async function adminSetUserRole(
-  pin: string,
+export async function adminSetUserRoleWithToken(
+  token: string,
   targetUserId: string,
   newRole: UserRole
 ): Promise<{ ok: boolean; error?: string }> {
   if (!isSupabaseConfigured || !supabase) {
     return { ok: false, error: 'Supabase não configurado.' };
   }
-  const { error } = await supabase.rpc('admin_set_user_role', {
-    p_pin: pin,
+  const { error } = await supabase.rpc('admin_set_user_role_v2', {
+    p_token: token,
     p_target_user_id: targetUserId,
     p_new_role: newRole,
   });
@@ -180,15 +203,15 @@ export async function adminSetUserRole(
   return { ok: true };
 }
 
-export async function adminRemoveUser(
-  pin: string,
+export async function adminRemoveUserWithToken(
+  token: string,
   targetUserId: string
 ): Promise<{ ok: boolean; error?: string }> {
   if (!isSupabaseConfigured || !supabase) {
     return { ok: false, error: 'Supabase não configurado.' };
   }
-  const { error } = await supabase.rpc('admin_remove_user', {
-    p_pin: pin,
+  const { error } = await supabase.rpc('admin_remove_user_v2', {
+    p_token: token,
     p_target_user_id: targetUserId,
   });
   if (error) return { ok: false, error: error.message };
