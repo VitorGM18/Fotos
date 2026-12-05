@@ -281,4 +281,36 @@ grant execute on function public.admin_remove_user_v2(uuid, uuid) to authenticat
 revoke execute on function public.admin_set_user_role(text, uuid, text) from anon, authenticated;
 revoke execute on function public.admin_remove_user(text, uuid) from anon, authenticated;
 
+-- Garante que get_admin_overview e update_admin_pin também usem admin_pin_hash
+create or replace function public.get_admin_overview(p_pin text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, auth, extensions
+as $$
+begin
+  perform public.verify_and_track_admin_pin(p_pin);
+  return public._build_admin_overview_json();
+end;
+$$;
+
+create or replace function public.update_admin_pin(p_current_pin text, p_new_pin text)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare v_clean_new text := trim(coalesce(p_new_pin, ''));
+begin
+  perform public.verify_and_track_admin_pin(p_current_pin);
+  if length(v_clean_new) < 6 then
+    raise exception 'O novo PIN deve ter pelo menos 6 caracteres.';
+  end if;
+  insert into public.app_settings (key, value, updated_at)
+  values ('admin_pin_hash', crypt(v_clean_new, gen_salt('bf')), now())
+  on conflict (key) do update set value = excluded.value, updated_at = now();
+  return true;
+end;
+$$;
+
 notify pgrst, 'reload schema';
